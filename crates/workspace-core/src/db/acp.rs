@@ -65,11 +65,7 @@ impl WorkspaceDb {
             [tab_id],
             |row| {
                 let provider_str: String = row.get(3)?;
-                let provider = if provider_str == "copilot" {
-                    AgentProvider::Copilot
-                } else {
-                    AgentProvider::Agy
-                };
+                let provider = AgentProvider::from_db(&provider_str);
                 let config_json: String = row.get(9)?;
                 let config_options: Vec<AcpConfigOption> =
                     serde_json::from_str(&config_json).unwrap_or_default();

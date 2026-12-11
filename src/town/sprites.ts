@@ -76,8 +76,8 @@ export function buildTownSpriteAtlas(theme: ThemeMode): TownSpriteAtlas {
   const palette = getTownPalette(theme);
   const walkable = buildWalkableGrid();
 
-  // Single atlas dimensions: 10 building rows x 3 states (192x560) + right column for fountain & characters
-  const [atlasCanvas, aCtx] = makeCanvas(512, 640);
+  // Single atlas dimensions: 10 building rows x 3 states (192x560) + right columns for fountain & all 7 character providers
+  const [atlasCanvas, aCtx] = makeCanvas(512, 1024);
 
   const buildingRects: TownSpriteAtlas['buildingRects'] = {};
   let rowY = 0;
@@ -101,8 +101,16 @@ export function buildTownSpriteAtlas(theme: ThemeMode): TownSpriteAtlas {
   drawFountainBase(aCtx, fountain0.x, fountain0.y, palette, 0);
   drawFountainBase(aCtx, fountain1.x, fountain1.y, palette, 1);
 
-  // Pack all 16x24 character sprites (3 providers x 4 dirs x 4 walk frames + 2 work + 2 coffee)
-  const providers: AgentTownProvider[] = ['agy', 'copilot', 'pty'];
+  // Pack all 16x24 character sprites (7 providers x 4 dirs x 4 walk frames + 2 work + 2 coffee)
+  const providers: AgentTownProvider[] = [
+    'agy',
+    'copilot',
+    'claude',
+    'cursor',
+    'codex',
+    'gemini',
+    'pty',
+  ];
   const dirs: FacingDir[] = ['down', 'up', 'left', 'right'];
   const characterWalkRects = {} as TownSpriteAtlas['characterWalkRects'];
   const characterWorkRects = {} as TownSpriteAtlas['characterWorkRects'];

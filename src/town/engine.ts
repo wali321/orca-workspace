@@ -64,11 +64,11 @@ const SIM_CYCLE: Array<{ activity: AgentTownActivity; detail: string }> = [
 
 const SIM_SEED: Array<{ id: string; label: string; provider: AgentTownProvider; offset: number }> = [
   { id: 'sim-1', label: 'feat/acp-client', provider: 'agy', offset: 0 },
-  { id: 'sim-2', label: 'feat/effort-shift', provider: 'agy', offset: 1 },
-  { id: 'sim-3', label: 'fix/git-lock', provider: 'copilot', offset: 2 },
+  { id: 'sim-2', label: 'feat/claude-fix', provider: 'claude', offset: 1 },
+  { id: 'sim-3', label: 'fix/cursor-ui', provider: 'cursor', offset: 2 },
   { id: 'sim-4', label: 'shell/main', provider: 'pty', offset: 3 },
-  { id: 'sim-5', label: 'test/job-object', provider: 'pty', offset: 4 },
-  { id: 'sim-6', label: 'review/diffs', provider: 'agy', offset: 5 },
+  { id: 'sim-5', label: 'test/codex-ci', provider: 'codex', offset: 4 },
+  { id: 'sim-6', label: 'review/gemini', provider: 'gemini', offset: 5 },
   { id: 'sim-7', label: 'feat/perm-gate', provider: 'agy', offset: 6 },
   { id: 'sim-8', label: 'chore/commit-msg', provider: 'copilot', offset: 7 },
 ];

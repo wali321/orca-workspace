@@ -39,6 +39,7 @@ pub fn run() {
             commands::acp::acp_respond_permission,
             commands::acp::acp_set_config_option,
             commands::acp::acp_apply_effort_preset,
+            commands::acp::acp_list_providers,
             commands::acp::acp_list_presets,
             commands::acp::acp_list_models,
             commands::acp::copilot_get_quota_status,

@@ -13,6 +13,10 @@ use crate::fsm::{TabKind, TabState};
 pub enum AgentTownProvider {
     Agy,
     Copilot,
+    Claude,
+    Cursor,
+    Codex,
+    Gemini,
     Pty,
 }
 
@@ -187,6 +191,10 @@ impl AgentTownTracker {
                     let provider = match tab.kind {
                         TabKind::AcpAgy => AgentTownProvider::Agy,
                         TabKind::AcpCopilot => AgentTownProvider::Copilot,
+                        TabKind::AcpClaude => AgentTownProvider::Claude,
+                        TabKind::AcpCursor => AgentTownProvider::Cursor,
+                        TabKind::AcpCodex => AgentTownProvider::Codex,
+                        TabKind::AcpGemini => AgentTownProvider::Gemini,
                         TabKind::PtyShell => AgentTownProvider::Pty,
                     };
 
@@ -201,6 +209,10 @@ impl AgentTownTracker {
                             let label = match provider {
                                 AgentTownProvider::Agy => "Booting agy",
                                 AgentTownProvider::Copilot => "Booting copilot",
+                                AgentTownProvider::Claude => "Booting claude",
+                                AgentTownProvider::Cursor => "Booting cursor",
+                                AgentTownProvider::Codex => "Booting codex",
+                                AgentTownProvider::Gemini => "Booting gemini",
                                 AgentTownProvider::Pty => "Opening ConPTY",
                             };
                             (

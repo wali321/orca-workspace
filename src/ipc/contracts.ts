@@ -1,8 +1,24 @@
-export type TabKind = 'acp_agy' | 'acp_copilot' | 'pty_shell';
+export type TabKind =
+  | 'acp_agy'
+  | 'acp_copilot'
+  | 'acp_claude'
+  | 'acp_cursor'
+  | 'acp_codex'
+  | 'acp_gemini'
+  | 'pty_shell';
 export type TabState = 'Spawning' | 'Running' | 'Detached' | 'Exited' | 'Tombstoned';
 export type WorktreeStatus = 'Active' | 'MissingOnDisk' | 'Tombstoned';
-export type AgentProvider = 'agy' | 'copilot';
+export type AgentProvider = 'agy' | 'copilot' | 'claude' | 'cursor' | 'codex' | 'gemini';
 export type DiffSide = 'old' | 'new';
+
+export interface ProviderStatusDto {
+  id: AgentProvider;
+  label: string;
+  shortLabel: string;
+  detected: boolean;
+  binaryPath: string | null;
+  installHint: string;
+}
 
 export interface IncarnationHandle {
   sessionId: string;
@@ -209,7 +225,14 @@ export interface WorktreeInvalidationEvent {
   reason: string;
 }
 
-export type AgentTownProvider = 'agy' | 'copilot' | 'pty';
+export type AgentTownProvider =
+  | 'agy'
+  | 'copilot'
+  | 'claude'
+  | 'cursor'
+  | 'codex'
+  | 'gemini'
+  | 'pty';
 
 export type AgentTownActivity =
   | 'planning'

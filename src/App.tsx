@@ -8,7 +8,7 @@ import { terminalWebGLPool } from './components/center/TerminalWebGLPool';
 import { DiffReviewPane } from './components/review/DiffReviewPane';
 import { CmuxStatusBar } from './components/CmuxStatusBar';
 import { CommandPalette, type PaletteCommand } from './components/CommandPalette';
-import type { AgentTownEntity } from './ipc/contracts';
+import type { AgentProvider, AgentTownEntity } from './ipc/contracts';
 import type { BuildingDef } from './town/layout';
 import {
   acpApplyEffortPreset,
@@ -199,7 +199,7 @@ export function App() {
   }, [activeWorktree, theme, updateTabState, upsertTab, setErrorBanner]);
 
   const handleLaunchAcp = useCallback(
-    async (provider: 'agy' | 'copilot') => {
+    async (provider: AgentProvider) => {
       if (!activeWorktree || !isTauriRuntime()) return;
       setErrorBanner(null);
       try {
@@ -411,6 +411,30 @@ export function App() {
         group: 'acp',
         label: 'Launch GitHub Copilot CLI (Compact <=16KB) Session',
         run: () => void handleLaunchAcp('copilot'),
+      },
+      {
+        id: 'launch-claude',
+        group: 'acp',
+        label: 'Launch Claude Code (claude --acp) Session',
+        run: () => void handleLaunchAcp('claude'),
+      },
+      {
+        id: 'launch-cursor',
+        group: 'acp',
+        label: 'Launch Cursor Agent (cursor-agent acp) Session',
+        run: () => void handleLaunchAcp('cursor'),
+      },
+      {
+        id: 'launch-codex',
+        group: 'acp',
+        label: 'Launch OpenAI Codex (codex --acp) Session',
+        run: () => void handleLaunchAcp('codex'),
+      },
+      {
+        id: 'launch-gemini',
+        group: 'acp',
+        label: 'Launch Google Gemini CLI (gemini --experimental-acp) Session',
+        run: () => void handleLaunchAcp('gemini'),
       },
       {
         id: 'toggle-town',

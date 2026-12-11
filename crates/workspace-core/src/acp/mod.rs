@@ -2,6 +2,7 @@ pub mod agy;
 pub mod client;
 pub mod copilot;
 pub mod protocol;
+pub mod providers;
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -13,8 +14,7 @@ use tokio::sync::Mutex;
 use uuid::Uuid;
 
 use crate::acp::agy::{
-    build_agy_acp_args, prepare_agy_prompt, require_agy_bin, resolve_live_thought_level,
-    write_effort_settings_overlay,
+    prepare_agy_prompt, resolve_live_thought_level, write_effort_settings_overlay,
 };
 use crate::acp::client::AcpJsonRpcClient;
 use crate::acp::copilot::{
@@ -26,6 +26,7 @@ use crate::acp::protocol::{
     AcpConfigOption, AcpSessionRecord, AcpStreamEvent, AgentProvider, DispatchReceipt, ModelInfo,
     PermissionDecision, parse_config_options,
 };
+use crate::acp::providers::resolve_provider_launch;
 use crate::config::WorkspacePaths;
 use crate::db::WorkspaceDb;
 use crate::error::{Result, WorkspaceError};
@@ -93,11 +94,15 @@ impl AcpManager {
         let tab_kind = match req.provider {
             AgentProvider::Agy => TabKind::AcpAgy,
             AgentProvider::Copilot => TabKind::AcpCopilot,
+            AgentProvider::Claude => TabKind::AcpClaude,
+            AgentProvider::Cursor => TabKind::AcpCursor,
+            AgentProvider::Codex => TabKind::AcpCodex,
+            AgentProvider::Gemini => TabKind::AcpGemini,
         };
-        let title = req.title.clone().unwrap_or_else(|| match req.provider {
-            AgentProvider::Agy => "Antigravity (agy)".to_string(),
-            AgentProvider::Copilot => "Copilot (Compact)".to_string(),
-        });
+        let title = req
+            .title
+            .clone()
+            .unwrap_or_else(|| req.provider.display_name().to_string());
 
         self.db
             .create_tab(&tab_id, &req.worktree_id, tab_kind, &title)?;
@@ -389,6 +394,10 @@ impl AcpManager {
                     .record_copilot_dispatch(Some(&worktree_id), prompt.len(), None)?;
                 (prompt.to_string(), prompt.len(), None)
             }
+            AgentProvider::Claude
+            | AgentProvider::Cursor
+            | AgentProvider::Codex
+            | AgentProvider::Gemini => (prompt.to_string(), prompt.len(), None),
         };
 
         let res = client
@@ -680,6 +689,39 @@ impl AcpManager {
                 }
                 Ok(models)
             }
+            AgentProvider::Claude => Ok(vec![
+                ModelInfo {
+                    id: "claude-sonnet-4-5".into(),
+                    label: "Claude Sonnet 4.5".into(),
+                    provider,
+                },
+                ModelInfo {
+                    id: "claude-opus-4-5".into(),
+                    label: "Claude Opus 4.5".into(),
+                    provider,
+                },
+            ]),
+            AgentProvider::Cursor => Ok(vec![
+                ModelInfo {
+                    id: "cursor-auto".into(),
+                    label: "Cursor Auto".into(),
+                    provider,
+                },
+            ]),
+            AgentProvider::Codex => Ok(vec![
+                ModelInfo {
+                    id: "codex-default".into(),
+                    label: "Codex Default".into(),
+                    provider,
+                },
+            ]),
+            AgentProvider::Gemini => Ok(vec![
+                ModelInfo {
+                    id: "gemini-2.5-pro".into(),
+                    label: "Gemini 2.5 Pro".into(),
+                    provider,
+                },
+            ]),
         }
     }
 
@@ -703,36 +745,17 @@ impl AcpManager {
         overlay_path: Option<&std::path::Path>,
         on_event: Arc<dyn Fn(AcpStreamEvent) + Send + Sync>,
     ) -> Result<Arc<AcpJsonRpcClient>> {
-        match provider {
-            AgentProvider::Agy => {
-                let bin = require_agy_bin(&self.paths.agy_bin)?;
-                let args = build_agy_acp_args(overlay_path);
-                AcpJsonRpcClient::spawn(
-                    tab_id.to_string(),
-                    &bin,
-                    &args,
-                    cwd,
-                    &[("AGY_CLI_DISABLE_AUTO_UPDATE", "true")],
-                    &[],
-                    move |ev| (on_event)(ev),
-                )
-                .await
-            }
-            AgentProvider::Copilot => {
-                let bin = require_copilot_bin(&self.paths.copilot_bin)?;
-                let args = build_copilot_acp_args();
-                AcpJsonRpcClient::spawn(
-                    tab_id.to_string(),
-                    &bin,
-                    &args,
-                    cwd,
-                    &[],
-                    COPILOT_STRIPPED_ENV_VARS,
-                    move |ev| (on_event)(ev),
-                )
-                .await
-            }
-        }
+        let spec = resolve_provider_launch(&self.paths, provider, overlay_path)?;
+        AcpJsonRpcClient::spawn(
+            tab_id.to_string(),
+            &spec.program,
+            &spec.args,
+            cwd,
+            &spec.env_set,
+            &spec.env_remove,
+            move |ev| (on_event)(ev),
+        )
+        .await
     }
 }
 

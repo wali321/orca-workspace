@@ -13,6 +13,7 @@ use rusqlite::{Connection, OpenFlags};
 use crate::error::Result;
 
 const MIGRATION_0001: &str = include_str!("../../../../migrations/0001_init.sql");
+const MIGRATION_0002: &str = include_str!("../../../../migrations/0002_multi_provider.sql");
 
 /// Thread-safe SQLite WAL store backing repositories, worktrees, durable tab tombstones,
 /// inline diff annotations, effort presets, and Copilot quota telemetry.
@@ -76,6 +77,22 @@ impl WorkspaceDb {
             conn.execute_batch(MIGRATION_0001)?;
             conn.execute(
                 "INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (1, ?1)",
+                [Utc::now().to_rfc3339()],
+            )?;
+        }
+
+        let applied_v2: bool = conn
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE version = 2)",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap_or(false);
+
+        if !applied_v2 {
+            conn.execute_batch(MIGRATION_0002)?;
+            conn.execute(
+                "INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (2, ?1)",
                 [Utc::now().to_rfc3339()],
             )?;
         }

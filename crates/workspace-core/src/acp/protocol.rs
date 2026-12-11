@@ -6,13 +6,65 @@ use serde_json::Value;
 pub enum AgentProvider {
     Agy,
     Copilot,
+    Claude,
+    Cursor,
+    Codex,
+    Gemini,
 }
 
 impl AgentProvider {
+    pub fn all() -> &'static [AgentProvider] {
+        &[
+            AgentProvider::Agy,
+            AgentProvider::Copilot,
+            AgentProvider::Claude,
+            AgentProvider::Cursor,
+            AgentProvider::Codex,
+            AgentProvider::Gemini,
+        ]
+    }
+
     pub fn as_str(&self) -> &'static str {
         match self {
             AgentProvider::Agy => "agy",
             AgentProvider::Copilot => "copilot",
+            AgentProvider::Claude => "claude",
+            AgentProvider::Cursor => "cursor",
+            AgentProvider::Codex => "codex",
+            AgentProvider::Gemini => "gemini",
+        }
+    }
+
+    pub fn from_db(s: &str) -> Self {
+        match s {
+            "copilot" => AgentProvider::Copilot,
+            "claude" => AgentProvider::Claude,
+            "cursor" => AgentProvider::Cursor,
+            "codex" => AgentProvider::Codex,
+            "gemini" => AgentProvider::Gemini,
+            _ => AgentProvider::Agy,
+        }
+    }
+
+    pub fn display_name(&self) -> &'static str {
+        match self {
+            AgentProvider::Agy => "Antigravity (agy)",
+            AgentProvider::Copilot => "GitHub Copilot",
+            AgentProvider::Claude => "Claude Code",
+            AgentProvider::Cursor => "Cursor Agent",
+            AgentProvider::Codex => "OpenAI Codex",
+            AgentProvider::Gemini => "Gemini CLI",
+        }
+    }
+
+    pub fn install_hint(&self) -> &'static str {
+        match self {
+            AgentProvider::Agy => "Install Google Antigravity CLI (agy.exe)",
+            AgentProvider::Copilot => "Install GitHub Copilot CLI (copilot.exe)",
+            AgentProvider::Claude => "npm install -g @anthropic-ai/claude-code",
+            AgentProvider::Cursor => "Install Cursor Agent CLI (cursor-agent)",
+            AgentProvider::Codex => "npm install -g @openai/codex",
+            AgentProvider::Gemini => "npm install -g @google/gemini-cli",
         }
     }
 }

@@ -24,10 +24,11 @@ A deterministic, Windows-native multi-agent desktop workspace built with **Rust*
   - Every spawned PTY and ACP child process is bound to a dedicated Win32 Job Object (`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`) and tracked by composite incarnation handle `(session_id, pid, start_time_100ns)` — zero leaked descendant processes.
   - Raw binary `tauri::ipc::Channel<InvokeResponseBody>` (`Uint8Array`) PTY streaming with 6 ms micro-batching and DEC Mode 2026 (`\x1b[?2026h` / `\x1b[?2026l`) frame coalescing.
   - `TerminalWebGLPool` (`@xterm/xterm` v6) enforces **≤ 1 active WebGL context** at all times with a 2-in-30s `webglcontextlost` DOM fallback circuit breaker.
-- **Dual ACP Engine (`agy` + `copilot`):**
-  - Generic newline-delimited JSON-RPC 2.0 ACP client over stdio that cancels all pending `session/request_permission` request IDs **before** sending `session/cancel`.
+- **Multi-Provider ACP Engine (`agy`, `copilot`, `claude`, `cursor`, `codex`, `gemini`):**
+  - Generic newline-delimited JSON-RPC 2.0 ACP client over stdio that cancels all pending `session/request_permission` request IDs **before** sending `session/cancel`, with automatic Windows `.cmd` shim wrapping (`cmd.exe /C`) under Win32 Job Objects.
   - **Antigravity (`agy`):** Spawns unmodified `agy acp --process-per-session` with `AGY_CLI_DISABLE_AUTO_UPDATE=true`, `mcpServers: []`, automatic **185 KB temp-file prompt spill**, `session/resume` restore, and the **3-Tier Orchestrator Effort Shifter** (`scout`, `deep-plan` defaulting to `gemini-4-carbon:high` + `gemini-4-hydrogen:medium`, `balanced`, `max-rigor`) preserving live `~/.gemini/antigravity-cli/settings.json` keys via deep-merge overlays.
   - **GitHub Copilot CLI (`copilot`):** Prefers native `GitHubCopilotCLI\copilot.exe`, strips `COPILOT_ALLOW_ALL`, enforces a **16 KB compact-prompt ceiling**, tracks quota in SQLite WAL, and opens a timed **HTTP 429 Circuit Breaker** with one-click **"Reroute Task to `agy`"**.
+  - **Claude Code (`claude --acp`), Cursor Agent (`cursor-agent acp`), OpenAI Codex (`codex --acp`), & Gemini CLI (`gemini --experimental-acp`):** Auto-discovered on `PATH` / `%APPDATA%\npm` / `%LOCALAPPDATA%` with live detection badges, install hints, Command Palette launchers, and dedicated 16-bit Agent Town character sprites.
 - **Serialized Git Worktrees & Inline Diff Review:**
   - Per-repo `tokio::sync::Mutex` queue driving `git.exe` (`CREATE_NO_WINDOW`, `-c core.longpaths=true`) for `worktree add --lock`, idempotent missing-worktree cleanup + `prune`, `status --porcelain=v2`, and unified `diff`.
   - Durable SQLite WAL tombstones (`Spawning → Running → Detached → Exited → Tombstoned`) guaranteeing idempotent close and zero ghost tabs across restarts.

@@ -8,6 +8,10 @@ use crate::error::{Result, WorkspaceError};
 pub enum TabKind {
     AcpAgy,
     AcpCopilot,
+    AcpClaude,
+    AcpCursor,
+    AcpCodex,
+    AcpGemini,
     PtyShell,
 }
 
@@ -16,6 +20,10 @@ impl TabKind {
         match self {
             TabKind::AcpAgy => "acp_agy",
             TabKind::AcpCopilot => "acp_copilot",
+            TabKind::AcpClaude => "acp_claude",
+            TabKind::AcpCursor => "acp_cursor",
+            TabKind::AcpCodex => "acp_codex",
+            TabKind::AcpGemini => "acp_gemini",
             TabKind::PtyShell => "pty_shell",
         }
     }
@@ -24,6 +32,10 @@ impl TabKind {
         match s {
             "acp_agy" => Ok(TabKind::AcpAgy),
             "acp_copilot" => Ok(TabKind::AcpCopilot),
+            "acp_claude" => Ok(TabKind::AcpClaude),
+            "acp_cursor" => Ok(TabKind::AcpCursor),
+            "acp_codex" => Ok(TabKind::AcpCodex),
+            "acp_gemini" => Ok(TabKind::AcpGemini),
             "pty_shell" => Ok(TabKind::PtyShell),
             other => Err(WorkspaceError::InvalidArgument(format!(
                 "unknown tab kind: {other}"

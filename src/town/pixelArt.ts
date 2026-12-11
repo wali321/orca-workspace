@@ -633,7 +633,7 @@ export function drawPixelCharacter(
     provider === 'agy'
       ? {
           O: INK,
-          H: '#5C3B80', // planner hood/hat dark
+          H: '#5C3B80', // planner hood dark
           h: '#8E62BD', // planner hood highlight
           B: '#6E4A94', // jacket mid
           b: '#9A76C2', // jacket highlight
@@ -649,31 +649,91 @@ export function drawPixelCharacter(
         ? {
             O: INK,
             H: '#B83B35', // red cap
-            h: '#E0605A', // cap highlight
+            h: '#E0605A',
             B: '#2E629E', // cobalt jacket
-            b: '#548ED1', // jacket highlight
-            T: '#D6EBFF', // headphones/trim
-            P: '#28364A', // pants
+            b: '#548ED1',
+            T: '#D6EBFF',
+            P: '#28364A',
             K: '#F2CFA8',
             k: '#D4A57B',
             G: '#475569',
             C: '#FAF4E8',
             W: '#6B4226',
           }
-        : {
-            O: INK,
-            H: '#D4A32A', // yellow hard hat
-            h: '#F7D266', // hard hat highlight
-            B: '#25706D', // teal lab coat
-            b: '#48A39F', // coat highlight
-            T: '#F7D266', // goggles/belt
-            P: '#2B3A3A',
-            K: '#F2CFA8',
-            k: '#D4A57B',
-            G: '#6B4E37',
-            C: '#FAF4E8',
-            W: '#6B4226',
-          };
+        : provider === 'claude'
+          ? {
+              O: INK,
+              H: '#A85428', // warm terracotta cap/hood
+              h: '#DA7746',
+              B: '#C46838', // Claude terracotta hoodie
+              b: '#E69163',
+              T: '#FAF0DC', // cream headphones
+              P: '#3D2B22',
+              K: '#F2CFA8',
+              k: '#D4A57B',
+              G: '#593A2B',
+              C: '#FAF4E8',
+              W: '#6B4226',
+            }
+          : provider === 'cursor'
+            ? {
+                O: INK,
+                H: '#1E293B', // obsidian cap
+                h: '#38BDF8', // cyan visor highlight
+                B: '#263244', // obsidian jacket
+                b: '#475569',
+                T: '#38BDF8', // electric cyan trim
+                P: '#171E29',
+                K: '#F2CFA8',
+                k: '#D4A57B',
+                G: '#0F172A',
+                C: '#FAF4E8',
+                W: '#6B4226',
+              }
+            : provider === 'codex'
+              ? {
+                  O: INK,
+                  H: '#1E5E3E', // emerald cap
+                  h: '#3FB950',
+                  B: '#247A4E', // emerald bomber jacket
+                  b: '#49B878',
+                  T: '#E6EDF3', // crisp white trim
+                  P: '#1E2E26',
+                  K: '#F2CFA8',
+                  k: '#D4A57B',
+                  G: '#2D3A34',
+                  C: '#FAF4E8',
+                  W: '#6B4226',
+                }
+              : provider === 'gemini'
+                ? {
+                    O: INK,
+                    H: '#2E4CB8', // indigo cap
+                    h: '#6E94FF',
+                    B: '#3B66D9', // indigo/sky tunic
+                    b: '#709BFF',
+                    T: '#F7D266', // star-gold trim
+                    P: '#232F59',
+                    K: '#F2CFA8',
+                    k: '#D4A57B',
+                    G: '#2A3561',
+                    C: '#FAF4E8',
+                    W: '#6B4226',
+                  }
+                : {
+                    O: INK,
+                    H: '#D4A32A', // yellow hard hat (pty)
+                    h: '#F7D266',
+                    B: '#25706D', // teal lab coat
+                    b: '#48A39F',
+                    T: '#F7D266',
+                    P: '#2B3A3A',
+                    K: '#F2CFA8',
+                    k: '#D4A57B',
+                    G: '#6B4E37',
+                    C: '#FAF4E8',
+                    W: '#6B4226',
+                  };
 
   // Ground oval drop shadow
   ctx.fillStyle = 'rgba(15, 13, 22, 0.32)';

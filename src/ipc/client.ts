@@ -11,6 +11,7 @@ import type {
   GitDiffDto,
   GitStatusDto,
   PermissionDecision,
+  ProviderStatusDto,
   RepoDto,
   ReviewAnnotationDto,
   RuntimeInfoDto,
@@ -111,6 +112,10 @@ export async function tabResizePty(tabId: string, cols: number, rows: number): P
 
 export async function tabClose(tabId: string): Promise<void> {
   return invoke<void>('tab_close', { tabId });
+}
+
+export async function acpListProviders(): Promise<ProviderStatusDto[]> {
+  return invoke<ProviderStatusDto[]>('acp_list_providers');
 }
 
 export async function acpListPresets(): Promise<EffortPresetDto[]> {

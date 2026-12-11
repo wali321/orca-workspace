@@ -6,6 +6,7 @@ use tauri::ipc::Channel;
 use workspace_core::acp::protocol::{
     AcpSessionRecord, AcpStreamEvent, AgentProvider, DispatchReceipt, ModelInfo, PermissionDecision,
 };
+use workspace_core::acp::providers::{ProviderStatus, list_provider_statuses};
 use workspace_core::acp::{ApplyEffortPresetRequest, StartAcpSessionRequest};
 use workspace_core::db::quota::{CopilotQuotaStatus, EffortPresetRecord};
 use workspace_core::town::AgentTownActivity;
@@ -109,6 +110,10 @@ pub async fn acp_send_prompt(
     let (act, detail) = match provider {
         AgentProvider::Agy => (AgentTownActivity::Planning, "Planning task"),
         AgentProvider::Copilot => (AgentTownActivity::Coding, "Copilot coding"),
+        AgentProvider::Claude => (AgentTownActivity::Coding, "Claude Code"),
+        AgentProvider::Cursor => (AgentTownActivity::Coding, "Cursor Agent"),
+        AgentProvider::Codex => (AgentTownActivity::Coding, "Codex coding"),
+        AgentProvider::Gemini => (AgentTownActivity::Planning, "Gemini CLI"),
     };
     state.core.town.report_activity(&req.tab_id, act, detail, true);
     let res = state
@@ -180,6 +185,13 @@ pub async fn acp_apply_effort_preset(
         })
         .await
         .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn acp_list_providers(
+    state: State<'_, AppState>,
+) -> Result<Vec<ProviderStatus>, IpcError> {
+    Ok(list_provider_statuses(&state.core.paths))
 }
 
 #[tauri::command]
@@ -255,6 +267,10 @@ fn mirror_acp_event_to_town(
             let detail = match provider {
                 AgentProvider::Agy => "Writing code",
                 AgentProvider::Copilot => "Copilot codegen",
+                AgentProvider::Claude => "Claude editing",
+                AgentProvider::Cursor => "Cursor editing",
+                AgentProvider::Codex => "Codex editing",
+                AgentProvider::Gemini => "Gemini editing",
             };
             town.report_activity(tab_id, AgentTownActivity::Coding, detail, true);
         }

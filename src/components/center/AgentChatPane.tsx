@@ -4,12 +4,13 @@ import { useWorkspaceStore } from '../../store/workspaceStore';
 import {
   acpCancelTurn,
   acpListPresets,
+  acpListProviders,
   acpSendPrompt,
   acpStartSession,
   copilotGetQuotaStatus,
   isTauriRuntime,
 } from '../../ipc/client';
-import type { AgentProvider, WorktreeDto } from '../../ipc/contracts';
+import type { AgentProvider, ProviderStatusDto, WorktreeDto } from '../../ipc/contracts';
 import { EffortShifterBar } from './EffortShifterBar';
 import { CopilotQuotaBanner } from './CopilotQuotaBanner';
 import { PermissionPromptCard } from './PermissionPromptCard';
@@ -38,17 +39,27 @@ export const AgentChatPane = memo(function AgentChatPane({ worktree, className =
   const { setErrorBanner } = useWorkspaceStore();
 
   const [promptInput, setPromptInput] = useState('');
+  const [providers, setProviders] = useState<ProviderStatusDto[]>([
+    { id: 'agy', label: 'Antigravity (agy)', shortLabel: 'agy', detected: true, binaryPath: null, installHint: '' },
+    { id: 'copilot', label: 'GitHub Copilot', shortLabel: 'copilot', detected: true, binaryPath: null, installHint: '' },
+    { id: 'claude', label: 'Claude Code', shortLabel: 'claude', detected: false, binaryPath: null, installHint: 'npm install -g @anthropic-ai/claude-code' },
+    { id: 'cursor', label: 'Cursor Agent', shortLabel: 'cursor', detected: false, binaryPath: null, installHint: 'Install Cursor Agent CLI (cursor-agent)' },
+    { id: 'codex', label: 'OpenAI Codex', shortLabel: 'codex', detected: false, binaryPath: null, installHint: 'npm install -g @openai/codex' },
+    { id: 'gemini', label: 'Gemini CLI', shortLabel: 'gemini', detected: false, binaryPath: null, installHint: 'npm install -g @google/gemini-cli' },
+  ]);
 
   useEffect(() => {
     if (!isTauriRuntime()) return;
     void (async () => {
       try {
-        const [presets, quota] = await Promise.all([
+        const [presets, quota, detectedProviders] = await Promise.all([
           acpListPresets(),
           copilotGetQuotaStatus(),
+          acpListProviders(),
         ]);
         setPresets(presets);
         setQuotaStatus(quota);
+        setProviders(detectedProviders);
       } catch {
         // Ignore on initial boot if unavailable.
       }
@@ -162,25 +173,34 @@ export const AgentChatPane = memo(function AgentChatPane({ worktree, className =
           )}
         </div>
 
-        <div className="flex items-center gap-1 shrink-0">
-          <button
-            type="button"
-            disabled={!worktree}
-            onClick={() => void handleLaunchAgent('agy')}
-            className="px-2 py-0.5 text-[11px] font-semibold cursor-pointer disabled:opacity-40"
-            style={{ backgroundColor: 'var(--accent-primary)', color: 'var(--accent-ink)' }}
-          >
-            + agy
-          </button>
-          <button
-            type="button"
-            disabled={!worktree}
-            onClick={() => void handleLaunchAgent('copilot')}
-            className="px-2 py-0.5 text-[11px] font-medium hairline-all cursor-pointer disabled:opacity-40"
-            style={{ backgroundColor: 'var(--bg-surface)', color: 'var(--ink-primary)' }}
-          >
-            + copilot
-          </button>
+        <div className="flex items-center gap-1 shrink-0 overflow-x-auto">
+          {providers.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              disabled={!worktree}
+              onClick={() => void handleLaunchAgent(p.id)}
+              title={
+                p.detected
+                  ? `Launch ${p.label}${p.binaryPath ? ` (${p.binaryPath})` : ''}`
+                  : `${p.label} not found on PATH — ${p.installHint}`
+              }
+              className="px-1.5 py-0.5 text-[10px] font-semibold hairline-all cursor-pointer disabled:opacity-40"
+              style={{
+                backgroundColor:
+                  p.id === 'agy' ? 'var(--accent-primary)' : 'var(--bg-surface)',
+                color:
+                  p.id === 'agy'
+                    ? 'var(--accent-ink)'
+                    : p.detected
+                      ? 'var(--ink-primary)'
+                      : 'var(--ink-muted)',
+                opacity: p.detected ? 1 : 0.65,
+              }}
+            >
+              +{p.shortLabel}
+            </button>
+          ))}
         </div>
       </div>
 
