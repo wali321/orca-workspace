@@ -140,14 +140,15 @@ pub fn write_effort_settings_overlay(
     Ok(overlay_path)
 }
 
-/// Builds the unmodified CLI arguments for spawning `agy acp --process-per-session`.
-pub fn build_agy_acp_args(overlay_path: Option<&Path>) -> Vec<String> {
-    let mut args = vec!["acp".to_string(), "--process-per-session".to_string()];
-    if let Some(overlay) = overlay_path {
-        args.push("--settings".to_string());
-        args.push(overlay.to_string_lossy().into_owned());
-    }
-    args
+/// Builds the unmodified CLI arguments for spawning `agy acp --process-per-session --stdio`.
+/// Note: `agy.exe acp` (v1.5.25+) does not accept `--settings`; preset configs are persisted
+/// to `%LOCALAPPDATA%\orca-workspace\overlays\` and applied live via Tier 1 ACP `session/set_config_option`.
+pub fn build_agy_acp_args(_overlay_path: Option<&Path>) -> Vec<String> {
+    vec![
+        "acp".to_string(),
+        "--process-per-session".to_string(),
+        "--stdio".to_string(),
+    ]
 }
 
 /// Validates that an `agy` binary path is configured before spawn.
