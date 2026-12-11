@@ -1,4 +1,4 @@
-import { memo, useEffect, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { useAgentStore } from '../../store/agentStore';
 import { useWorkspaceStore } from '../../store/workspaceStore';
 import {
@@ -42,6 +42,7 @@ export const AgentChatPane = memo(function AgentChatPane({ worktree, className =
   const { setErrorBanner } = useWorkspaceStore();
 
   const [promptInput, setPromptInput] = useState('');
+  const queuedPromptsRef = useRef<Map<string, string>>(new Map());
   const [providers, setProviders] = useState<ProviderStatusDto[]>([
     { id: 'agy', label: 'Antigravity (agy)', shortLabel: 'agy', detected: true, binaryPath: null, installHint: '' },
     { id: 'copilot', label: 'GitHub Copilot', shortLabel: 'copilot', detected: true, binaryPath: null, installHint: '' },
@@ -110,12 +111,49 @@ export const AgentChatPane = memo(function AgentChatPane({ worktree, className =
       );
       const stillOpen = replacePendingSession(pendingId, session);
       if (!stillOpen) {
+        queuedPromptsRef.current.delete(pendingId);
         // User closed the pending tab before CLI finished booting -> kill & tombstone cleanly
         void tabClose(session.tabId);
+        return;
+      }
+      // If the user already typed & sent a prompt while the CLI was booting, dispatch it now!
+      const queued = queuedPromptsRef.current.get(pendingId);
+      if (queued) {
+        queuedPromptsRef.current.delete(pendingId);
+        void dispatchPromptToSession(session.tabId, session.provider, queued);
       }
     } catch (err) {
+      queuedPromptsRef.current.delete(pendingId);
       removeSession(pendingId);
       setErrorBanner(String(err));
+    }
+  }
+
+  async function dispatchPromptToSession(
+    tabId: string,
+    provider: AgentProvider,
+    text: string,
+  ) {
+    appendUserMessage(tabId, text);
+    setBusyTabId(tabId);
+    setErrorBanner(null);
+
+    try {
+      await acpSendPrompt(tabId, text);
+      if (provider === 'copilot') {
+        const quota = await copilotGetQuotaStatus();
+        setQuotaStatus(quota);
+      }
+    } catch (err) {
+      const msg = String(err);
+      setErrorBanner(msg);
+      if (provider === 'copilot') {
+        setLastFailedCopilotPrompt(text);
+        const quota = await copilotGetQuotaStatus().catch(() => null);
+        if (quota) setQuotaStatus(quota);
+      }
+    } finally {
+      setBusyTabId(null);
     }
   }
 
@@ -135,27 +173,15 @@ export const AgentChatPane = memo(function AgentChatPane({ worktree, className =
     if (!activeSession || !promptInput.trim() || !isTauriRuntime()) return;
     const text = promptInput.trim();
     setPromptInput('');
-    appendUserMessage(activeSession.tabId, text);
-    setBusyTabId(activeSession.tabId);
-    setErrorBanner(null);
 
-    try {
-      await acpSendPrompt(activeSession.tabId, text);
-      if (activeSession.provider === 'copilot') {
-        const quota = await copilotGetQuotaStatus();
-        setQuotaStatus(quota);
-      }
-    } catch (err) {
-      const msg = String(err);
-      setErrorBanner(msg);
-      if (activeSession.provider === 'copilot') {
-        setLastFailedCopilotPrompt(text);
-        const quota = await copilotGetQuotaStatus().catch(() => null);
-        if (quota) setQuotaStatus(quota);
-      }
-    } finally {
-      setBusyTabId(null);
+    // If CLI is still booting, queue the prompt so it auto-dispatches the moment handshake completes!
+    if (activeSession.booting) {
+      queuedPromptsRef.current.set(activeSession.tabId, text);
+      appendUserMessage(activeSession.tabId, `[Queued while booting...] ${text}`);
+      return;
     }
+
+    await dispatchPromptToSession(activeSession.tabId, activeSession.provider, text);
   }
 
   async function handleCancel() {
@@ -331,11 +357,11 @@ export const AgentChatPane = memo(function AgentChatPane({ worktree, className =
         <input
           type="text"
           value={promptInput}
-          disabled={!activeSession || activeSession.booting}
+          disabled={!activeSession}
           onChange={(e) => setPromptInput(e.target.value)}
           placeholder={
             activeSession?.booting
-              ? `Booting ${activeSession.provider} ACP process...`
+              ? `Booting ${activeSession.provider} CLI... type now and press Enter to queue`
               : activeSession?.provider === 'copilot'
                 ? 'Compact Copilot prompt (<= 16 KB ceiling)...'
                 : 'Prompt active agent session (agy >185 KB auto-spills to temp file)...'

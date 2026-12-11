@@ -91,6 +91,21 @@ impl AcpJsonRpcClient {
             .stdout
             .take()
             .ok_or_else(|| WorkspaceError::Acp("ACP child missing stdout".into()))?;
+        let stderr = child.stderr.take();
+        let last_stderr = Arc::new(Mutex::new(String::new()));
+        if let Some(err_stream) = stderr {
+            let err_buf = Arc::clone(&last_stderr);
+            tokio::spawn(async move {
+                let mut reader = BufReader::new(err_stream).lines();
+                while let Ok(Some(line)) = reader.next_line().await {
+                    let trimmed = line.trim();
+                    if !trimmed.is_empty() {
+                        let mut g = err_buf.lock().await;
+                        *g = trimmed.chars().take(240).collect();
+                    }
+                }
+            });
+        }
 
         let stdin = Arc::new(Mutex::new(stdin));
         let pending_outbound: Arc<
@@ -215,9 +230,26 @@ impl AcpJsonRpcClient {
         });
         write_json_line(&self.stdin, &payload).await?;
 
-        let response = rx
-            .await
-            .map_err(|_| WorkspaceError::Acp(format!("ACP stream closed awaiting {method}")))?;
+        let response = if method == "initialize" || method == "session/new" || method == "session/resume" {
+            match tokio::time::timeout(std::time::Duration::from_secs(30), rx).await {
+                Ok(Ok(res)) => res,
+                Ok(Err(_)) => {
+                    return Err(WorkspaceError::Acp(format!(
+                        "ACP stream closed awaiting {method}"
+                    )));
+                }
+                Err(_) => {
+                    let mut map = self.pending_outbound.lock().await;
+                    map.remove(&id);
+                    return Err(WorkspaceError::Acp(format!(
+                        "Timed out (30s) awaiting {method} handshake from CLI"
+                    )));
+                }
+            }
+        } else {
+            rx.await
+                .map_err(|_| WorkspaceError::Acp(format!("ACP stream closed awaiting {method}")))?
+        };
 
         match response {
             Ok(result) => Ok(result),
