@@ -28,9 +28,13 @@ export interface PendingPermission {
   options: PermissionDecision[];
 }
 
+export interface UiAcpSession extends AcpSessionDto {
+  booting?: boolean;
+}
+
 interface AgentState {
   presets: EffortPresetDto[];
-  sessionsByTab: Record<string, AcpSessionDto>;
+  sessionsByTab: Record<string, UiAcpSession>;
   activeAgentTabId: string | null;
   transcriptsByTab: Record<string, TranscriptEntry[]>;
   pendingPermissions: PendingPermission[];
@@ -39,7 +43,9 @@ interface AgentState {
   busyTabId: string | null;
 
   setPresets: (presets: EffortPresetDto[]) => void;
-  upsertSession: (session: AcpSessionDto) => void;
+  upsertSession: (session: UiAcpSession) => void;
+  replacePendingSession: (pendingId: string, realSession: AcpSessionDto) => boolean;
+  removeSession: (tabId: string) => void;
   setActiveAgentTab: (tabId: string | null) => void;
   appendUserMessage: (tabId: string, text: string) => void;
   applyStreamEvent: (event: AcpStreamEvent) => void;
@@ -66,6 +72,43 @@ export const useAgentStore = create<AgentState>((set) => ({
       sessionsByTab: { ...s.sessionsByTab, [session.tabId]: session },
       activeAgentTabId: session.tabId,
     })),
+
+  replacePendingSession: (pendingId, realSession) => {
+    let existed = false;
+    set((s) => {
+      if (!s.sessionsByTab[pendingId]) {
+        existed = false;
+        return s;
+      }
+      existed = true;
+      const nextSessions = { ...s.sessionsByTab };
+      delete nextSessions[pendingId];
+      nextSessions[realSession.tabId] = realSession;
+      return {
+        sessionsByTab: nextSessions,
+        activeAgentTabId:
+          s.activeAgentTabId === pendingId ? realSession.tabId : s.activeAgentTabId,
+      };
+    });
+    return existed;
+  },
+
+  removeSession: (tabId) =>
+    set((s) => {
+      const nextSessions = { ...s.sessionsByTab };
+      delete nextSessions[tabId];
+      const nextTranscripts = { ...s.transcriptsByTab };
+      delete nextTranscripts[tabId];
+      const remainingIds = Object.keys(nextSessions);
+      return {
+        sessionsByTab: nextSessions,
+        transcriptsByTab: nextTranscripts,
+        pendingPermissions: s.pendingPermissions.filter((p) => p.tabId !== tabId),
+        activeAgentTabId:
+          s.activeAgentTabId === tabId ? (remainingIds[remainingIds.length - 1] ?? null) : s.activeAgentTabId,
+        busyTabId: s.busyTabId === tabId ? null : s.busyTabId,
+      };
+    }),
 
   setActiveAgentTab: (activeAgentTabId) => set({ activeAgentTabId }),
 

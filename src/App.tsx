@@ -61,6 +61,8 @@ export function App() {
     sessionsByTab,
     activeAgentTabId,
     upsertSession,
+    replacePendingSession,
+    removeSession,
     setActiveAgentTab,
     applyStreamEvent,
   } = useAgentStore();
@@ -202,6 +204,21 @@ export function App() {
     async (provider: AgentProvider) => {
       if (!activeWorktree || !isTauriRuntime()) return;
       setErrorBanner(null);
+      setViewMode('workspace');
+      const pendingId = `pending-${provider}-${Date.now()}`;
+      upsertSession({
+        id: pendingId,
+        tabId: pendingId,
+        worktreeId: activeWorktree.id,
+        provider,
+        remoteSessionId: null,
+        modelId: null,
+        thoughtLevel: null,
+        effortPresetId: provider === 'agy' ? 'deep-plan' : null,
+        overlayPath: null,
+        configOptions: [],
+        booting: true,
+      });
       try {
         const session = await acpStartSession(
           {
@@ -212,13 +229,23 @@ export function App() {
           },
           applyStreamEvent,
         );
-        upsertSession(session);
-        setViewMode('workspace');
+        const stillOpen = replacePendingSession(pendingId, session);
+        if (!stillOpen) {
+          void tabClose(session.tabId);
+        }
       } catch (err) {
+        removeSession(pendingId);
         setErrorBanner(String(err));
       }
     },
-    [activeWorktree, applyStreamEvent, upsertSession, setErrorBanner],
+    [
+      activeWorktree,
+      applyStreamEvent,
+      upsertSession,
+      replacePendingSession,
+      removeSession,
+      setErrorBanner,
+    ],
   );
 
   const handleCloseTab = useCallback(

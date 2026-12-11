@@ -9,6 +9,7 @@ import {
   acpStartSession,
   copilotGetQuotaStatus,
   isTauriRuntime,
+  tabClose,
 } from '../../ipc/client';
 import type { AgentProvider, ProviderStatusDto, WorktreeDto } from '../../ipc/contracts';
 import { EffortShifterBar } from './EffortShifterBar';
@@ -29,6 +30,8 @@ export const AgentChatPane = memo(function AgentChatPane({ worktree, className =
     busyTabId,
     setPresets,
     upsertSession,
+    replacePendingSession,
+    removeSession,
     setActiveAgentTab,
     appendUserMessage,
     applyStreamEvent,
@@ -78,6 +81,23 @@ export const AgentChatPane = memo(function AgentChatPane({ worktree, className =
   async function handleLaunchAgent(provider: AgentProvider) {
     if (!worktree || !isTauriRuntime()) return;
     setErrorBanner(null);
+
+    // Instant 0ms optimistic tab so the UI responds immediately while the CLI boots
+    const pendingId = `pending-${provider}-${Date.now()}`;
+    upsertSession({
+      id: pendingId,
+      tabId: pendingId,
+      worktreeId: worktree.id,
+      provider,
+      remoteSessionId: null,
+      modelId: null,
+      thoughtLevel: null,
+      effortPresetId: provider === 'agy' ? 'deep-plan' : null,
+      overlayPath: null,
+      configOptions: [],
+      booting: true,
+    });
+
     try {
       const session = await acpStartSession(
         {
@@ -88,9 +108,25 @@ export const AgentChatPane = memo(function AgentChatPane({ worktree, className =
         },
         applyStreamEvent,
       );
-      upsertSession(session);
+      const stillOpen = replacePendingSession(pendingId, session);
+      if (!stillOpen) {
+        // User closed the pending tab before CLI finished booting -> kill & tombstone cleanly
+        void tabClose(session.tabId);
+      }
     } catch (err) {
+      removeSession(pendingId);
       setErrorBanner(String(err));
+    }
+  }
+
+  async function handleCloseAgentTab(tabId: string) {
+    removeSession(tabId);
+    if (!tabId.startsWith('pending-') && isTauriRuntime()) {
+      try {
+        await tabClose(tabId);
+      } catch (err) {
+        setErrorBanner(String(err));
+      }
     }
   }
 
@@ -138,42 +174,72 @@ export const AgentChatPane = memo(function AgentChatPane({ worktree, className =
       style={{ backgroundColor: 'var(--bg-surface)' }}
     >
       <div
-        className="flex h-7 items-center justify-between gap-2 px-2.5 hairline-b"
+        className="flex h-7 shrink-0 items-center justify-between gap-2 px-2 hairline-b overflow-hidden select-none"
         style={{ backgroundColor: 'var(--bg-elevated)' }}
       >
-        <div className="flex items-center gap-1 overflow-x-auto">
+        <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto overflow-y-hidden">
           {worktreeSessions.map((s, idx) => {
             const active = activeSession?.tabId === s.tabId;
             return (
-              <button
+              <div
                 key={s.tabId}
-                type="button"
-                onClick={() => setActiveAgentTab(s.tabId)}
-                className="flex items-center gap-1 px-2 py-0.5 text-[11px] hairline-all cursor-pointer"
+                onAuxClick={(e) => {
+                  if (e.button === 1) {
+                    e.preventDefault();
+                    void handleCloseAgentTab(s.tabId);
+                  }
+                }}
+                className="flex h-5 shrink-0 items-center gap-1 px-1.5 text-[11px] leading-none whitespace-nowrap hairline-all"
                 style={{
                   backgroundColor: active ? 'var(--bg-surface)' : 'transparent',
                   borderColor: active ? 'var(--accent-primary)' : 'var(--border-hairline)',
                   fontWeight: active ? 600 : 400,
                 }}
               >
-                <span style={{ color: s.provider === 'agy' ? 'var(--status-blue)' : 'var(--status-green)' }}>
-                  ▸
-                </span>
-                <span>
-                  {idx + 1}: {s.provider}
-                  {s.effortPresetId ? `:${s.effortPresetId}` : ''}
-                </span>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveAgentTab(s.tabId)}
+                  className="flex items-center gap-1 whitespace-nowrap cursor-pointer"
+                >
+                  <span
+                    style={{
+                      color: s.booting
+                        ? 'var(--status-amber)'
+                        : s.provider === 'agy'
+                          ? 'var(--status-blue)'
+                          : 'var(--status-green)',
+                    }}
+                  >
+                    {s.booting ? '◌' : '▸'}
+                  </span>
+                  <span>
+                    {idx + 1}: {s.provider}
+                    {s.booting ? ' (booting...)' : s.effortPresetId ? `:${s.effortPresetId}` : ''}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    void handleCloseAgentTab(s.tabId);
+                  }}
+                  title="Close & terminate agent session (or middle-click)"
+                  className="ml-0.5 px-0.5 text-[11px] leading-none cursor-pointer"
+                  style={{ color: 'var(--danger-ink)' }}
+                >
+                  ×
+                </button>
+              </div>
             );
           })}
           {worktreeSessions.length === 0 && (
-            <span className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+            <span className="text-[11px] whitespace-nowrap" style={{ color: 'var(--ink-muted)' }}>
               ACP HARNESS · IDLE
             </span>
           )}
         </div>
 
-        <div className="flex items-center gap-1 shrink-0 overflow-x-auto">
+        <div className="flex items-center gap-1 shrink-0">
           {providers.map((p) => (
             <button
               key={p.id}
@@ -185,7 +251,7 @@ export const AgentChatPane = memo(function AgentChatPane({ worktree, className =
                   ? `Launch ${p.label}${p.binaryPath ? ` (${p.binaryPath})` : ''}`
                   : `${p.label} not found on PATH — ${p.installHint}`
               }
-              className="px-1.5 py-0.5 text-[10px] font-semibold hairline-all cursor-pointer disabled:opacity-40"
+              className="h-5 px-1.5 text-[10px] leading-none font-semibold whitespace-nowrap hairline-all cursor-pointer disabled:opacity-40"
               style={{
                 backgroundColor:
                   p.id === 'agy' ? 'var(--accent-primary)' : 'var(--bg-surface)',
@@ -265,12 +331,14 @@ export const AgentChatPane = memo(function AgentChatPane({ worktree, className =
         <input
           type="text"
           value={promptInput}
-          disabled={!activeSession}
+          disabled={!activeSession || activeSession.booting}
           onChange={(e) => setPromptInput(e.target.value)}
           placeholder={
-            activeSession?.provider === 'copilot'
-              ? 'Compact Copilot prompt (<= 16 KB ceiling)...'
-              : 'Prompt active agy session (>185 KB auto-spills to temp file)...'
+            activeSession?.booting
+              ? `Booting ${activeSession.provider} ACP process...`
+              : activeSession?.provider === 'copilot'
+                ? 'Compact Copilot prompt (<= 16 KB ceiling)...'
+                : 'Prompt active agent session (agy >185 KB auto-spills to temp file)...'
           }
           className="min-w-0 flex-1 px-2.5 py-1.5 text-xs hairline-all outline-none"
           style={{ backgroundColor: 'var(--bg-elevated)', color: 'var(--ink-primary)' }}
