@@ -7,6 +7,7 @@ import {
   annotationDelete,
   annotationList,
   annotationUpsert,
+  formatIpcError,
   gitDiff,
   gitStatus,
   isTauriRuntime,
@@ -82,7 +83,7 @@ export const DiffReviewPane = memo(function DiffReviewPane({ width }: DiffReview
     }
     void annotationList(selectedWorktreeId)
       .then(setAnnotations)
-      .catch((err) => setErrorBanner(String(err)));
+      .catch((err) => setErrorBanner(formatIpcError(err)));
   }, [selectedWorktreeId, setErrorBanner]);
 
   const validFileAnnotations = useMemo<DiffLineAnnotation<ReviewAnnotationDto>[]>(() => {
@@ -110,7 +111,7 @@ export const DiffReviewPane = memo(function DiffReviewPane({ width }: DiffReview
       const next = await gitStatus(selectedWorktreeId);
       setGitStatus(selectedWorktreeId, next);
     } catch (err) {
-      setErrorBanner(String(err));
+      setErrorBanner(formatIpcError(err));
     }
   }
 
@@ -121,7 +122,7 @@ export const DiffReviewPane = memo(function DiffReviewPane({ width }: DiffReview
       const diff = await gitDiff(selectedWorktreeId, filePath, false);
       setActiveDiff(diff);
     } catch (err) {
-      setErrorBanner(String(err));
+      setErrorBanner(formatIpcError(err));
     }
   }
 
@@ -146,7 +147,7 @@ export const DiffReviewPane = memo(function DiffReviewPane({ width }: DiffReview
       setAnnotations(updated);
       setDraftText('');
     } catch (err) {
-      setErrorBanner(String(err));
+      setErrorBanner(formatIpcError(err));
     }
   }
 
@@ -156,7 +157,7 @@ export const DiffReviewPane = memo(function DiffReviewPane({ width }: DiffReview
       await annotationDelete(id);
       setAnnotations(await annotationList(selectedWorktreeId));
     } catch (err) {
-      setErrorBanner(String(err));
+      setErrorBanner(formatIpcError(err));
     }
   }
 
@@ -172,7 +173,7 @@ export const DiffReviewPane = memo(function DiffReviewPane({ width }: DiffReview
       );
       setAnnotations(await annotationList(selectedWorktreeId));
     } catch (err) {
-      setErrorBanner(String(err));
+      setErrorBanner(formatIpcError(err));
     } finally {
       setSending(false);
     }

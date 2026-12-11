@@ -8,6 +8,7 @@ import {
   acpSendPrompt,
   acpStartSession,
   copilotGetQuotaStatus,
+  formatIpcError,
   isTauriRuntime,
   tabClose,
 } from '../../ipc/client';
@@ -125,7 +126,7 @@ export const AgentChatPane = memo(function AgentChatPane({ worktree, className =
     } catch (err) {
       queuedPromptsRef.current.delete(pendingId);
       removeSession(pendingId);
-      setErrorBanner(String(err));
+      setErrorBanner(formatIpcError(err));
     }
   }
 
@@ -145,7 +146,7 @@ export const AgentChatPane = memo(function AgentChatPane({ worktree, className =
         setQuotaStatus(quota);
       }
     } catch (err) {
-      const msg = String(err);
+      const msg = formatIpcError(err);
       setErrorBanner(msg);
       if (provider === 'copilot') {
         setLastFailedCopilotPrompt(text);
@@ -163,7 +164,7 @@ export const AgentChatPane = memo(function AgentChatPane({ worktree, className =
       try {
         await tabClose(tabId);
       } catch (err) {
-        setErrorBanner(String(err));
+        setErrorBanner(formatIpcError(err));
       }
     }
   }
@@ -190,7 +191,7 @@ export const AgentChatPane = memo(function AgentChatPane({ worktree, className =
       await acpCancelTurn(activeSession.tabId);
       setBusyTabId(null);
     } catch (err) {
-      setErrorBanner(String(err));
+      setErrorBanner(formatIpcError(err));
     }
   }
 

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useAgentStore, type UiAcpSession } from '../../store/agentStore';
 import { useWorkspaceStore } from '../../store/workspaceStore';
-import { acpApplyEffortPreset, isTauriRuntime } from '../../ipc/client';
+import { acpApplyEffortPreset, formatIpcError, isTauriRuntime } from '../../ipc/client';
 
 interface EffortShifterBarProps {
   session: UiAcpSession;
@@ -39,7 +39,7 @@ export function EffortShifterBar({ session }: EffortShifterBarProps) {
       upsertSession(updated);
     } catch (err) {
       upsertSession({ ...session, effortPresetId: prevPreset });
-      setErrorBanner(`Effort Shifter failed: ${String(err)}`);
+      setErrorBanner(`Effort Shifter failed: ${formatIpcError(err)}`);
     } finally {
       setSwitching(false);
     }

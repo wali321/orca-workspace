@@ -27,6 +27,23 @@ export function isTauriRuntime(): boolean {
   return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 }
 
+/** Formats Rust `IpcError { code, message }` objects cleanly instead of `[object Object]`. */
+export function formatIpcError(err: unknown): string {
+  if (typeof err === 'string') return err;
+  if (err && typeof err === 'object') {
+    const rec = err as Record<string, unknown>;
+    if (typeof rec.message === 'string') {
+      return typeof rec.code === 'string' ? `[${rec.code}] ${rec.message}` : rec.message;
+    }
+    try {
+      return JSON.stringify(err);
+    } catch {
+      return 'Unknown IPC error';
+    }
+  }
+  return String(err);
+}
+
 export async function runtimeInfo(): Promise<RuntimeInfoDto> {
   return invoke<RuntimeInfoDto>('runtime_info');
 }

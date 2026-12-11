@@ -13,6 +13,7 @@ import type { BuildingDef } from './town/layout';
 import {
   acpApplyEffortPreset,
   acpStartSession,
+  formatIpcError,
   gitStatus,
   isTauriRuntime,
   pickRepoFolder,
@@ -102,7 +103,7 @@ export function App() {
           if (wts[0]) selectWorktree(wts[0].id);
         }
       } catch (err) {
-        setErrorBanner(String(err));
+        setErrorBanner(formatIpcError(err));
       }
     })();
   }, [setRuntimeInfo, setRepos, selectRepo, setWorktrees, selectWorktree, setErrorBanner]);
@@ -148,7 +149,7 @@ export function App() {
           triggerCoalescedStatus();
         });
       } catch (err) {
-        if (!cancelled) setErrorBanner(String(err));
+        if (!cancelled) setErrorBanner(formatIpcError(err));
       }
     })();
 
@@ -196,7 +197,7 @@ export function App() {
       upsertTab(tab);
       setViewMode('workspace');
     } catch (err) {
-      setErrorBanner(String(err));
+      setErrorBanner(formatIpcError(err));
     }
   }, [activeWorktree, theme, updateTabState, upsertTab, setErrorBanner]);
 
@@ -235,7 +236,7 @@ export function App() {
         }
       } catch (err) {
         removeSession(pendingId);
-        setErrorBanner(String(err));
+        setErrorBanner(formatIpcError(err));
       }
     },
     [
@@ -256,7 +257,7 @@ export function App() {
         try {
           await tabClose(tabId);
         } catch (err) {
-          setErrorBanner(String(err));
+          setErrorBanner(formatIpcError(err));
         }
       }
     },
@@ -276,7 +277,7 @@ export function App() {
       applyStreamEvent,
     )
       .then(upsertSession)
-      .catch((err) => setErrorBanner(String(err)));
+      .catch((err) => setErrorBanner(formatIpcError(err)));
   }, [activeAgentTabId, sessionsByTab, applyStreamEvent, upsertSession, setErrorBanner]);
 
   const handleBrowseRepo = useCallback(async () => {
@@ -292,7 +293,7 @@ export function App() {
       setWorktrees(repo.id, wts);
       if (wts[0]) selectWorktree(wts[0].id);
     } catch (err) {
-      setErrorBanner(String(err));
+      setErrorBanner(formatIpcError(err));
     }
   }, [setRepos, selectRepo, setWorktrees, selectWorktree, setErrorBanner]);
 

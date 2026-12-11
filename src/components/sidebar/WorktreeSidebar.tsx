@@ -1,6 +1,7 @@
 import { memo, useState } from 'react';
 import { useWorkspaceStore } from '../../store/workspaceStore';
 import {
+  formatIpcError,
   isTauriRuntime,
   pickRepoFolder,
   repoList,
@@ -50,7 +51,7 @@ export const WorktreeSidebar = memo(function WorktreeSidebar({ width }: Worktree
       if (wts[0]) selectWorktree(wts[0].id);
       setRepoPathInput('');
     } catch (err) {
-      setErrorBanner(String(err));
+      setErrorBanner(formatIpcError(err));
     } finally {
       setBusy(false);
     }
@@ -64,7 +65,7 @@ export const WorktreeSidebar = memo(function WorktreeSidebar({ width }: Worktree
         await registerPath(picked);
       }
     } catch (err) {
-      setErrorBanner(String(err));
+      setErrorBanner(formatIpcError(err));
     }
   }
 
@@ -91,7 +92,7 @@ export const WorktreeSidebar = memo(function WorktreeSidebar({ width }: Worktree
       selectWorktree(wt.id);
       setNewBranch('');
     } catch (err) {
-      setErrorBanner(String(err));
+      setErrorBanner(formatIpcError(err));
     } finally {
       setBusy(false);
     }
@@ -109,7 +110,7 @@ export const WorktreeSidebar = memo(function WorktreeSidebar({ width }: Worktree
         selectWorktree(wts[0]?.id ?? null);
       }
     } catch (err) {
-      setErrorBanner(String(err));
+      setErrorBanner(formatIpcError(err));
     } finally {
       setBusy(false);
     }
