@@ -1,0 +1,22 @@
+[package]
+name = "orca-workspace-tauri"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+name = "orca_workspace_tauri_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build.workspace = true
+
+[dependencies]
+workspace-core = { path = "../crates/workspace-core" }
+tauri.workspace = true
+rfd = "0.15"
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+chrono.workspace = true

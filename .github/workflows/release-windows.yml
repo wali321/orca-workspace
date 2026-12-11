@@ -1,0 +1,67 @@
+name: Release Windows (Orca Workspace)
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo & target
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: . -> target
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Verify Rust workspace
+        run: cargo check --workspace
+
+      - name: Run workspace-core reliability & E2E tests
+        run: cargo test -p workspace-core
+
+      - name: Run frontend typecheck & production build
+        run: |
+          pnpm typecheck
+          pnpm build
+
+      - name: Run WebGL pool reliability tests
+        run: node --test tests/webgl_pool_reliability.mjs
+
+      - name: Build Windows release & NSIS installer
+        run: pnpm tauri build
+        # Optional Windows code signing (uncomment when repository secrets are configured):
+        # env:
+        #   TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        #   TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        #   WINDOWS_SIGNING_CERTIFICATE_THUMBPRINT: ${{ secrets.WINDOWS_SIGNING_CERTIFICATE_THUMBPRINT }}
+
+      - name: Upload Windows release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: orca-workspace-windows-x64
+          path: |
+            target/release/orca-workspace-tauri.exe
+            target/release/bundle/nsis/*.exe

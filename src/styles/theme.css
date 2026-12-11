@@ -1,0 +1,122 @@
+@import "tailwindcss";
+
+:root,
+[data-theme="dark"] {
+  --bg-canvas: #0D0F12;
+  --bg-surface: #13161B;
+  --bg-rail: #0D0F12;
+  --bg-elevated: #1A1E25;
+  --bg-hover: #1E232B;
+  --bg-active: #1A1E25;
+  --ink-primary: #E6EDF3;
+  --ink-secondary: #B1BAC4;
+  --ink-muted: #8B949E;
+  --border-hairline: #262B35;
+  --accent-primary: #58A6FF;
+  --accent-ink: #0D0F12;
+  --status-green: #3FB950;
+  --status-blue: #58A6FF;
+  --status-amber: #D29922;
+  --danger-ink: #F85149;
+  --danger-bg: #2B1417;
+  --term-bg: #0D0F12;
+  --term-fg: #E6EDF3;
+  --term-cursor: #3FB950;
+}
+
+[data-theme="light"] {
+  --bg-canvas: #F3EFE6;
+  --bg-surface: #FAF7F0;
+  --bg-rail: #F2EDE2;
+  --bg-elevated: #FFFFFF;
+  --bg-hover: #EAE3D5;
+  --bg-active: #E2DAC9;
+  --ink-primary: #111811;
+  --ink-secondary: #485046;
+  --ink-muted: #6C7469;
+  --border-hairline: #D4CCBC;
+  --accent-primary: #1E4D3B;
+  --accent-ink: #FAF7F0;
+  --status-green: #1A7F37;
+  --status-blue: #0969DA;
+  --status-amber: #9A6700;
+  --danger-ink: #CF222E;
+  --danger-bg: #FFEBE9;
+  --term-bg: #FAF7F0;
+  --term-fg: #111811;
+  --term-cursor: #1E4D3B;
+}
+
+* {
+  box-sizing: border-box;
+  border-radius: 0px;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+  font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+
+.font-prose {
+  font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+.font-mono-code {
+  font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+}
+
+.hairline-b {
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.hairline-r {
+  border-right: 1px solid var(--border-hairline);
+}
+
+.hairline-l {
+  border-left: 1px solid var(--border-hairline);
+}
+
+.hairline-t {
+  border-top: 1px solid var(--border-hairline);
+}
+
+.hairline-all {
+  border: 1px solid var(--border-hairline);
+}
+
+.split-handle-v {
+  width: 4px;
+  cursor: col-resize;
+  background-color: var(--bg-canvas);
+  border-left: 1px solid var(--border-hairline);
+  border-right: 1px solid var(--border-hairline);
+  flex-shrink: 0;
+}
+
+.split-handle-v:hover {
+  background-color: var(--accent-primary);
+}
+
+.split-handle-h {
+  height: 4px;
+  cursor: row-resize;
+  background-color: var(--bg-canvas);
+  border-top: 1px solid var(--border-hairline);
+  border-bottom: 1px solid var(--border-hairline);
+  flex-shrink: 0;
+}
+
+.split-handle-h:hover {
+  background-color: var(--accent-primary);
+}

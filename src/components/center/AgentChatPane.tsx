@@ -1,0 +1,280 @@
+import { memo, useEffect, useState } from 'react';
+import { useAgentStore } from '../../store/agentStore';
+import { useWorkspaceStore } from '../../store/workspaceStore';
+import {
+  acpCancelTurn,
+  acpListPresets,
+  acpSendPrompt,
+  acpStartSession,
+  copilotGetQuotaStatus,
+  isTauriRuntime,
+} from '../../ipc/client';
+import type { AgentProvider, WorktreeDto } from '../../ipc/contracts';
+import { EffortShifterBar } from './EffortShifterBar';
+import { CopilotQuotaBanner } from './CopilotQuotaBanner';
+import { PermissionPromptCard } from './PermissionPromptCard';
+
+interface AgentChatPaneProps {
+  worktree: WorktreeDto | null;
+  className?: string;
+}
+
+export const AgentChatPane = memo(function AgentChatPane({ worktree, className = '' }: AgentChatPaneProps) {
+  const {
+    sessionsByTab,
+    activeAgentTabId,
+    transcriptsByTab,
+    pendingPermissions,
+    busyTabId,
+    setPresets,
+    upsertSession,
+    setActiveAgentTab,
+    appendUserMessage,
+    applyStreamEvent,
+    setQuotaStatus,
+    setLastFailedCopilotPrompt,
+    setBusyTabId,
+  } = useAgentStore();
+  const { setErrorBanner } = useWorkspaceStore();
+
+  const [promptInput, setPromptInput] = useState('');
+
+  useEffect(() => {
+    if (!isTauriRuntime()) return;
+    void (async () => {
+      try {
+        const [presets, quota] = await Promise.all([
+          acpListPresets(),
+          copilotGetQuotaStatus(),
+        ]);
+        setPresets(presets);
+        setQuotaStatus(quota);
+      } catch {
+        // Ignore on initial boot if unavailable.
+      }
+    })();
+  }, [setPresets, setQuotaStatus]);
+
+  const worktreeSessions = Object.values(sessionsByTab).filter(
+    (s) => worktree && s.worktreeId === worktree.id,
+  );
+  const activeSession = activeAgentTabId ? sessionsByTab[activeAgentTabId] ?? null : null;
+  const transcript = activeSession ? transcriptsByTab[activeSession.tabId] ?? [] : [];
+  const activePerms = activeSession
+    ? pendingPermissions.filter((p) => p.tabId === activeSession.tabId)
+    : [];
+
+  async function handleLaunchAgent(provider: AgentProvider) {
+    if (!worktree || !isTauriRuntime()) return;
+    setErrorBanner(null);
+    try {
+      const session = await acpStartSession(
+        {
+          worktreeId: worktree.id,
+          cwd: worktree.canonicalPath,
+          provider,
+          effortPresetId: provider === 'agy' ? 'deep-plan' : undefined,
+        },
+        applyStreamEvent,
+      );
+      upsertSession(session);
+    } catch (err) {
+      setErrorBanner(String(err));
+    }
+  }
+
+  async function handleSend(e: React.FormEvent) {
+    e.preventDefault();
+    if (!activeSession || !promptInput.trim() || !isTauriRuntime()) return;
+    const text = promptInput.trim();
+    setPromptInput('');
+    appendUserMessage(activeSession.tabId, text);
+    setBusyTabId(activeSession.tabId);
+    setErrorBanner(null);
+
+    try {
+      await acpSendPrompt(activeSession.tabId, text);
+      if (activeSession.provider === 'copilot') {
+        const quota = await copilotGetQuotaStatus();
+        setQuotaStatus(quota);
+      }
+    } catch (err) {
+      const msg = String(err);
+      setErrorBanner(msg);
+      if (activeSession.provider === 'copilot') {
+        setLastFailedCopilotPrompt(text);
+        const quota = await copilotGetQuotaStatus().catch(() => null);
+        if (quota) setQuotaStatus(quota);
+      }
+    } finally {
+      setBusyTabId(null);
+    }
+  }
+
+  async function handleCancel() {
+    if (!activeSession || !isTauriRuntime()) return;
+    try {
+      await acpCancelTurn(activeSession.tabId);
+      setBusyTabId(null);
+    } catch (err) {
+      setErrorBanner(String(err));
+    }
+  }
+
+  return (
+    <section
+      className={`flex min-h-0 flex-col ${className}`}
+      style={{ backgroundColor: 'var(--bg-surface)' }}
+    >
+      <div
+        className="flex h-7 items-center justify-between gap-2 px-2.5 hairline-b"
+        style={{ backgroundColor: 'var(--bg-elevated)' }}
+      >
+        <div className="flex items-center gap-1 overflow-x-auto">
+          {worktreeSessions.map((s, idx) => {
+            const active = activeSession?.tabId === s.tabId;
+            return (
+              <button
+                key={s.tabId}
+                type="button"
+                onClick={() => setActiveAgentTab(s.tabId)}
+                className="flex items-center gap-1 px-2 py-0.5 text-[11px] hairline-all cursor-pointer"
+                style={{
+                  backgroundColor: active ? 'var(--bg-surface)' : 'transparent',
+                  borderColor: active ? 'var(--accent-primary)' : 'var(--border-hairline)',
+                  fontWeight: active ? 600 : 400,
+                }}
+              >
+                <span style={{ color: s.provider === 'agy' ? 'var(--status-blue)' : 'var(--status-green)' }}>
+                  ▸
+                </span>
+                <span>
+                  {idx + 1}: {s.provider}
+                  {s.effortPresetId ? `:${s.effortPresetId}` : ''}
+                </span>
+              </button>
+            );
+          })}
+          {worktreeSessions.length === 0 && (
+            <span className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+              ACP HARNESS · IDLE
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            disabled={!worktree}
+            onClick={() => void handleLaunchAgent('agy')}
+            className="px-2 py-0.5 text-[11px] font-semibold cursor-pointer disabled:opacity-40"
+            style={{ backgroundColor: 'var(--accent-primary)', color: 'var(--accent-ink)' }}
+          >
+            + agy
+          </button>
+          <button
+            type="button"
+            disabled={!worktree}
+            onClick={() => void handleLaunchAgent('copilot')}
+            className="px-2 py-0.5 text-[11px] font-medium hairline-all cursor-pointer disabled:opacity-40"
+            style={{ backgroundColor: 'var(--bg-surface)', color: 'var(--ink-primary)' }}
+          >
+            + copilot
+          </button>
+        </div>
+      </div>
+
+      <CopilotQuotaBanner worktree={worktree} />
+
+      {activeSession?.provider === 'agy' && <EffortShifterBar session={activeSession} />}
+
+      <div className="flex-1 overflow-y-auto p-3 space-y-2.5">
+        {transcript.length === 0 ? (
+          <div className="flex h-full items-center justify-center">
+            <div
+              className="w-full max-w-md p-3 hairline-all space-y-1.5 text-[11px]"
+              style={{ backgroundColor: 'var(--bg-canvas)', color: 'var(--ink-secondary)' }}
+            >
+              <div className="font-bold tracking-wider uppercase" style={{ color: 'var(--ink-primary)' }}>
+                ORCA CMUX HARNESS · KEYBINDINGS
+              </div>
+              <div className="grid grid-cols-2 gap-x-4 gap-y-1 pt-1">
+                <span><kbd style={{ color: 'var(--status-blue)' }}>Ctrl+K</kbd> Command Palette</span>
+                <span><kbd style={{ color: 'var(--status-green)' }}>Ctrl+T</kbd> New ConPTY Shell</span>
+                <span><kbd style={{ color: 'var(--status-blue)' }}>Ctrl+Shift+A</kbd> Launch agy</span>
+                <span><kbd style={{ color: 'var(--status-amber)' }}>Ctrl+Shift+T</kbd> Agent Town</span>
+                <span><kbd style={{ color: 'var(--ink-primary)' }}>Ctrl+B</kbd> Toggle Sidebar</span>
+                <span><kbd style={{ color: 'var(--ink-primary)' }}>Ctrl+D</kbd> Toggle Diff Pane</span>
+              </div>
+            </div>
+          </div>
+        ) : (
+          transcript.map((entry) => (
+            <div
+              key={entry.id}
+              className="p-2.5 text-xs hairline-all whitespace-pre-wrap break-words"
+              style={{
+                backgroundColor:
+                  entry.role === 'user'
+                    ? 'var(--bg-rail)'
+                    : entry.role === 'thought'
+                      ? 'var(--bg-surface)'
+                      : 'var(--bg-elevated)',
+                color: entry.role === 'thought' ? 'var(--ink-muted)' : 'var(--ink-primary)',
+              }}
+            >
+              <div
+                className="text-[10px] font-semibold uppercase tracking-wider mb-1"
+                style={{ color: 'var(--ink-muted)' }}
+              >
+                {entry.role}
+              </div>
+              <div className={entry.role === 'tool' ? 'font-mono-code text-[11px]' : ''}>
+                {entry.text}
+              </div>
+            </div>
+          ))
+        )}
+
+        {activePerms.map((perm) => (
+          <PermissionPromptCard key={perm.requestId} permission={perm} />
+        ))}
+      </div>
+
+      <form onSubmit={handleSend} className="flex items-center gap-2 p-2.5 hairline-t">
+        <input
+          type="text"
+          value={promptInput}
+          disabled={!activeSession}
+          onChange={(e) => setPromptInput(e.target.value)}
+          placeholder={
+            activeSession?.provider === 'copilot'
+              ? 'Compact Copilot prompt (<= 16 KB ceiling)...'
+              : 'Prompt active agy session (>185 KB auto-spills to temp file)...'
+          }
+          className="min-w-0 flex-1 px-2.5 py-1.5 text-xs hairline-all outline-none"
+          style={{ backgroundColor: 'var(--bg-elevated)', color: 'var(--ink-primary)' }}
+        />
+        {busyTabId && activeSession?.tabId === busyTabId ? (
+          <button
+            type="button"
+            onClick={() => void handleCancel()}
+            className="px-3 py-1.5 text-xs font-medium cursor-pointer"
+            style={{ backgroundColor: 'var(--danger-bg)', color: 'var(--danger-ink)' }}
+          >
+            Cancel
+          </button>
+        ) : (
+          <button
+            type="submit"
+            disabled={!activeSession || !promptInput.trim()}
+            className="px-3 py-1.5 text-xs font-medium cursor-pointer disabled:opacity-40"
+            style={{ backgroundColor: 'var(--accent-primary)', color: 'var(--accent-ink)' }}
+          >
+            Send
+          </button>
+        )}
+      </form>
+    </section>
+  );
+});
