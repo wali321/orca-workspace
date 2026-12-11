@@ -580,29 +580,16 @@ impl AcpManager {
         )?;
         let overlay_str = overlay_path.to_string_lossy().into_owned();
 
-        // Check if Tier 1 live option update is sufficient (same overlay already active and no manual override).
+        // Prefer Tier 1 live ACP `session/set_config_option` (<100 ms) whenever no manual
+        // planner/executor override is requested and `thought_level` is advertised live.
         let live_opts = {
             let map = self.sessions.lock().await;
             map.get(&req.tab_id).map(|s| s.config_options.clone())
         };
-        let needs_hot_swap = saved.overlay_path.as_deref() != Some(overlay_str.as_str())
-            || req.manual_planner.is_some()
-            || req.manual_executor.is_some();
+        let explicit_manual = req.manual_planner.is_some() || req.manual_executor.is_some();
 
-        if !needs_hot_swap {
-            if let (Some(opts), Some(req_level)) = (&live_opts, preset.live_thought_level.as_deref())
-            {
-                if let Some((opt_id, normalized_val)) = resolve_live_thought_level(req_level, opts)
-                {
-                    return self
-                        .set_config_option(&req.tab_id, &opt_id, &normalized_val)
-                        .await;
-                }
-            }
-        }
-
-        // Tier 3 hot-swap: persist new overlay + preset on the checkpointed session, then respawn & `session/resume`.
-        self.db.upsert_acp_session(
+        // Persist the chosen preset + Tier 2 overlay immediately in SQLite so restarts/resumes use it.
+        let saved = self.db.upsert_acp_session(
             &req.tab_id,
             &saved.worktree_id,
             AgentProvider::Agy,
@@ -614,6 +601,24 @@ impl AcpManager {
             &saved.config_options,
         )?;
 
+        if !explicit_manual {
+            if let (Some(opts), Some(req_level)) = (&live_opts, preset.live_thought_level.as_deref())
+            {
+                if let Some((opt_id, normalized_val)) = resolve_live_thought_level(req_level, opts)
+                {
+                    return self
+                        .set_config_option(&req.tab_id, &opt_id, &normalized_val)
+                        .await;
+                }
+            }
+            // If session is live without advertised `thought_level`, return updated preset without
+            // blocking on a slow PyInstaller respawn unless the user explicitly clicks Hot-Swap.
+            if live_opts.is_some() {
+                return Ok(saved);
+            }
+        }
+
+        // Tier 3 hot-swap: respawn `agy` with `--settings <overlay.json>` and restore via `session/resume`.
         let resumed = self.resume_session(&req.tab_id, on_event).await?;
 
         // Also apply Tier 1 live thought_level if advertised after resume.
